@@ -113,7 +113,7 @@ plt.ylabel("Envelope Amplitude (z-score)")
 plt.legend()
 plt.show()
 
-#Detector
+###Detector
 
 #print(mask_int)
 
@@ -135,7 +135,7 @@ def detect(threshold, z):
     return detected
 #intervals = np.array(list(zip(offsets, onsets)))
 thr = 3
-print(detect(threshold=thr, z=z))
+#print(detect(threshold=thr, z=z))
 
 
 #print(truth)
