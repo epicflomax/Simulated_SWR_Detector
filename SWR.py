@@ -1,6 +1,7 @@
 #Imports
 import numpy as np , matplotlib.pyplot as plt
 from scipy.signal import butter, sosfiltfilt, hilbert
+import seaborn as sns
 
 ###Step 1: Fake Signal
 
@@ -32,7 +33,7 @@ t = np.arange(n) / fs
 ###Step 3 Noise
 rng = np.random.default_rng(0)
 
-white = rng.standard_normal(n)
+white = rng.standard_normal(n) #White noise
 spec = np.fft.rfft(white)
 freqs = np.fft.rfftfreq(n, d=1/fs)
 
@@ -45,50 +46,55 @@ pink = pink / pink.std() #Normalize
 #plt.plot(white)
 #plt.plot(pink)
 #plt.show()
-plt.loglog(freqs, np.abs(np.fft.rfft(white))**2)
-plt.show()
-plt.loglog(freqs, np.abs(np.fft.rfft(pink))**2)
-plt.show()
+
+#plt.loglog(freqs, np.abs(np.fft.rfft(white))**2)
+#plt.loglog(freqs, np.abs(np.fft.rfft(pink))**2)
+#plt.show()
 
 ### LFP
-#white_noise = np.fft.irfft(white,n)
-#plt.plot(white)make_ripple(t, c=0,5, sigma= 0.02, w=lfp, amp=5, freq=180)
-#plt.show()
-#plt.plot(white_noise)
-#plt.show()
-white_noise = rng.standard_normal(n)
-background = pink + 0.3 * white_noise
+
+white_noise = rng.standard_normal(n) #New Whitenoise
+background = pink + 0.3 * white_noise #LFP
 lfp = background.copy()
 #plt.plot(lfp)
 #plt.show()
 n_events, amp, sigma = 10, 1, 0.02
-uniform_centers = np.linspace(t.min() + 2*sigma, t.max() - 2*sigma, num=n_events)
-print(uniform_centers)
+uniform_centers = np.linspace(t.min() + 2*sigma, t.max() - 2*sigma, num=n_events) #Make uniform spread of SWR (simplification)
+#print(uniform_centers) 
 truth = []
-for c in uniform_centers:
+for c in uniform_centers: #Add Ripples to lfp spread with uniform centers
     lfp += make_ripple(t, c=c, sigma= sigma, amp=amp, freq=180)
     truth.append((c-2*sigma, c+2*sigma))
 
 truth = np.array(truth)
+
+truth_test = []
+truth_test.append((0.5-2*sigma, 0.5+2*sigma))
+truth_test = np.array(truth_test)
+
 plt.plot(t, lfp)
 plt.show()
-print(truth.shape == (10, 2), np.all(truth[:,1] > truth[:,0]), np.all(np.diff(truth[:,0]) > 0), np.allclose(lfp, background))
+#print(truth.shape == (10, 2), np.all(truth[:,1] > truth[:,0]), np.all(np.diff(truth[:,0]) > 0), np.allclose(lfp, background)) #Checks that shapes are right
 
 ###Filter and Envelope
 
-sos = butter(4, [150, 250], btype="bandpass", fs=fs, output="sos")
+#BP filter to isolate Ripples
+sos = butter(4, [150, 250], btype="bandpass", fs=fs, output="sos") #150 and 250 semi-arbitrary
 
-filt = sosfiltfilt(sos, lfp)
+filt = sosfiltfilt(sos, lfp) 
 #plt.plot(filt)
 swr_1 = make_ripple(t,0.5,0.02, 1, freq= 180)
-lp = butter(4, 20, btype="lowpass", fs=fs, output = "sos")
-filt_test = sosfiltfilt(sos, swr_1)
+
+lp = butter(4, 20, btype="lowpass", fs=fs, output = "sos") #Filter for Ripple
+
+filt_test = sosfiltfilt(sos, swr_1) 
 
 env = np.abs(hilbert(filt))
 env_test = np.abs(hilbert(filt_test))
 
-z = (env - env.mean()) / env.std()
+z = (env - env.mean()) / env.std() #Normalize env
 z_test = (env_test - env_test.mean()) / env_test.std()
+#Filter z to make ripple less noisy
 filt_z = sosfiltfilt(lp, z)
 plt.plot(z)
 plt.plot(filt_z)
@@ -114,11 +120,10 @@ def detect(threshold, z):
     detected = np.column_stack((onsets[0] / fs, offsets[0] /fs ))
     return detected
 #intervals = np.array(list(zip(offsets, onsets)))
-print(detect(threshold=1, z=z))
+thr = 1
+print(detect(threshold=thr, z=z))
 
-truth_test = []
-truth_test.append((0.5-2*sigma, 0.5+2*sigma))
-truth_test = np.array(truth_test)
+
 #print(truth)
 def overlap_matrix(a, b):
     # a: (Na, 2), b: (Nb, 2) -> boolean (Na, Nb), entry [i, j] True if a[i] overlaps b[j]
@@ -135,4 +140,12 @@ precision = tp_det / len(det)
 recall = found / len(truth)
 
 print("TP:", tp_det,"FP:", fp,"Found:", found,"Missed:", missed,"Precision:", precision,"Recall:", recall)
-
+labels = ["True positives\n(detections that hit)", "False positives", "False negatives\n(missed events)"]
+vals = [tp_det, fp, missed]
+fig, ax = plt.subplots(figsize=(6, 4))
+bars = ax.bar(labels, vals)
+ax.bar_label(bars)
+ax.set_ylabel("Count")
+ax.set_title(f"Threshold {thr} Precision {precision:.2f}, Recall {recall:.2f}")
+plt.tight_layout()
+plt.show()
