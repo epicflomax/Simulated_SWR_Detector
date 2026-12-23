@@ -140,8 +140,8 @@ def main():
     result = evaluate(det, truth)
     result_filt = evaluate(det_filt, truth)
     print(result_filt)
-    plot_lfp(t, lfp).savefig("figures/lfp.png", dpi=150)
-    plot_counts(result_filt, threshold = thr).savefig("figures/counts.png", dpi=150)
+    plot_lfp(t, lfp).savefig("figures/sim_lfp.png", dpi=150)
+    plot_counts(result_filt, threshold = thr).savefig("figures/sim_counts.png", dpi=150)
 
 os.makedirs("figures", exist_ok=True)
 if __name__ == "__main__":

@@ -1,0 +1,30 @@
+import matplotlib.pyplot as plt
+import numpy as np
+import pynwb
+from pynwb import read_nwb, NWBHDF5IO
+
+filepath = "data/sub-Achilles_ses-Achilles-10252013_behavior+ecephys.nwb"
+
+start, dur, ch = 1000, 2, 0   #seconds, seconds, channel
+
+with NWBHDF5IO(filepath, mode="r") as io:
+    nwb = io.read()
+
+    lfp = list(nwb.processing["ecephys"]["LFP"].electrical_series.values())[0]
+    #print(lfp)
+    print("shape:", lfp.data.shape) 
+    print("rate:", lfp.rate, "conversion:", lfp.conversion)
+    #print(nwb.epochs.to_dataframe())
+    print(nwb.processing["behavior"]["sleep_states"].to_dataframe().head())
+    print(nwb.electrodes.to_dataframe().head())
+
+
+    i0, i1 = int(start * lfp.rate), int((start + dur) * lfp.rate)
+    x = lfp.data[i0:i1, ch] * lfp.conversion * 1000   # mV
+
+t = start + np.arange(len(x)) / lfp.rate
+
+plt.plot(t, x)
+plt.xlabel("Time (s)")
+plt.ylabel("LFP (mV)")
+plt.show()
